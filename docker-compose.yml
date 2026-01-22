@@ -1,0 +1,108 @@
+services:
+  # ============================================
+  # Infrastructure Services
+  # ============================================
+  
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # Backend Services
+  # ============================================
+
+  garibaldi_login:
+    build:
+      context: ../garibaldi_login
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/auth?schema=public"
+      REDIS_URL: "redis://redis:6379"
+      JWT_SECRET: ${JWT_SECRET:-superSecretChangeMe}
+      PORT: ${AUTH_PORT:-3000}
+      PORTAL_BASE_URL: "http://garibaldi_portal:80"
+      SMTP_HOST: ${SMTP_HOST:-sandbox.smtp.mailtrap.io}
+      SMTP_PORT: ${SMTP_PORT:-2525}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${AUTH_PORT:-3000}:${AUTH_PORT:-3000}"
+
+  garibaldi_portal_backend:
+    build:
+      context: ../garibaldi_portal_backend
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/portal?schema=public"
+      JWT_SECRET: ${JWT_SECRET:-superSecretChangeMe}
+      PORT: ${PORTAL_BACKEND_PORT:-3001}
+      CORS_ORIGINS: "http://localhost:${PORTAL_FRONTEND_PORT:-5173},http://garibaldi_portal:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORTAL_BACKEND_PORT:-3001}:${PORTAL_BACKEND_PORT:-3001}"
+
+  # ============================================
+  # Frontend Services
+  # ============================================
+
+  garibaldi_portal:
+    build:
+      context: ../garibaldi_portal
+      dockerfile: Dockerfile
+      args:
+        VITE_AUTH_BASE_URL: ${VITE_AUTH_BASE_URL:-http://localhost:3000}
+        VITE_PORTAL_BASE_URL: ${VITE_PORTAL_BASE_URL:-http://localhost:3001}
+    restart: always
+    ports:
+      - "${PORTAL_FRONTEND_PORT:-5173}:80"
+    depends_on:
+      - garibaldi_login
+      - garibaldi_portal_backend
+
+  garibaldi_business_site:
+    build:
+      context: ../garibaldi_business_site
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "${BUSINESS_SITE_PORT:-5174}:80"
+
+volumes:
+  pgdata:
+
+networks:
+  default:
+    name: garibaldi_network
