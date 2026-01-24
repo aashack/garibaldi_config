@@ -49,7 +49,7 @@ function isGitRepo(path) {
 }
 
 /**
- * Get the parent directory (garibaldi_systems)
+ * Get the parent directory (aashack)
  */
 function getParentDirectory() {
   const currentDir = resolve(__dirname);
@@ -74,7 +74,7 @@ async function getRepositoryUrl(projectName) {
       type: 'input',
       name: 'url',
       message: `Enter the repository URL for ${chalk.cyan(projectName)}:`,
-      default: `git@github.com:garibaldi_systems/${projectName}.git`,
+      default: `git@github.com:aashack/${projectName}.git`,
       validate: (input) => {
         if (!input || input.trim() === '') {
           return 'Repository URL cannot be empty';
@@ -223,7 +223,7 @@ async function install() {
       name: 'configureMode',
       message: 'How would you like to configure repository URLs?',
       choices: [
-        { name: 'Use default pattern (git@github.com:garibaldi_systems/{project}.git)', value: 'default' },
+        { name: 'Use default pattern (git@github.com:aashack/{project}.git)', value: 'default' },
         { name: 'Configure each repository individually', value: 'individual' },
       ],
     },
@@ -236,7 +236,7 @@ async function install() {
         type: 'input',
         name: 'useDefault',
         message: 'Enter base repository URL pattern (use {project} as placeholder):',
-        default: 'git@github.com:garibaldi_systems/{project}.git',
+        default: 'git@github.com:aashack/{project}.git',
         validate: (input) => {
           if (!input || !input.includes('{project}')) {
             return 'URL must contain {project} placeholder';
